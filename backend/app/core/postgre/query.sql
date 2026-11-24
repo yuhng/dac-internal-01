@@ -1,2 +1,2 @@
 select *
-from documents
+from tracker_entries

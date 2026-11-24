@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import './index.css'
-import { ApplicationProvider } from './state/ApplicationProvider'
+import { AuthProvider } from './state/AuthProvider'
 import { ToastProvider } from './state/ToastProvider'
 
 const queryClient = new QueryClient()
@@ -14,9 +14,9 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <ToastProvider>
-          <ApplicationProvider>
+          <AuthProvider>
             <App />
-          </ApplicationProvider>
+          </AuthProvider>
         </ToastProvider>
       </BrowserRouter>
     </QueryClientProvider>

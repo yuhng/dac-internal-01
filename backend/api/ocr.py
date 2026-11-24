@@ -6,12 +6,13 @@ from tempfile import TemporaryDirectory
 from typing import Any
 
 import psycopg
-from fastapi import APIRouter, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
 from anthropic import AnthropicError
 from uuid import uuid4
 
 from backend.app.module.ocr_v2.extractor import extract_resume
 from backend.app.schema.schema import ResumeDocument
+from backend.app.core.auth import current_user
 from backend.app.core.postgre.ingest import save_document
 
 MAX_UPLOAD_BYTES = 10_000_000
@@ -22,7 +23,7 @@ router = APIRouter(prefix="/documents", tags=["documents"])
 
 # OCR and Postgres Ingestion module
 @router.post("/extract", response_model=ResumeDocument)
-def extract(file: UploadFile) -> dict[str, Any]:
+def extract(file: UploadFile, user: dict[str, Any] = Depends(current_user)) -> dict[str, Any]:
     if not (file.filename or "").lower().endswith(".pdf"):
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Only PDF files can be read.")
 
@@ -44,7 +45,7 @@ def extract(file: UploadFile) -> dict[str, Any]:
             raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The resume extraction service is unavailable. Try again in a moment.") from err
 
     try:
-        save_document(record)
+        save_document(record, user["id"])
     except psycopg.Error as err:
         logger.exception("Saving the document failed")
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The resume could not be saved. Try again in a moment.") from err

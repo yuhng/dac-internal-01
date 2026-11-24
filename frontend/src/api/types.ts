@@ -48,6 +48,8 @@ export interface RequirementResult {
 
 export interface Analysis extends ScoreInput {
   id: string
+  /** The backend scoring session; improvement loads this session's CV and JD. */
+  sessionId?: string
   overall: number
   band: Band
   bandLabel: string
@@ -66,12 +68,13 @@ export interface Analysis extends ScoreInput {
   methodology: string[]
 }
 
-export type ChangeType = 'Grammar' | 'Wording' | 'Alignment'
+export type ChangeType = 'Alignment' | 'Question'
 
 export type ChangeEdit =
-  | { kind: 'replaceLine'; line: number; text: string }
-  | { kind: 'appendToLine'; line: number; text: string }
-  | { kind: 'appendLines'; lines: string[] }
+  /** Replaces the first match of `find`, ignoring whitespace differences (OCR text and CV text differ in spacing). */
+  | { kind: 'replaceText'; find: string; text: string }
+  /** Nothing to apply: a question for the user, shown instead of an edit. */
+  | { kind: 'none' }
 
 export interface Change {
   id: string
@@ -80,6 +83,8 @@ export interface Change {
   before: string
   after: string
   note?: string
+  /** Why this edit is suggested. */
+  reason?: string
   acceptedByDefault: boolean
   edit: ChangeEdit
 }
@@ -99,14 +104,20 @@ export type Status = (typeof STATUSES)[number]
 
 export interface TrackerEntry {
   id: string
+  /** The scoring session this entry was saved from; null for entries added by hand. */
+  sessionId: string | null
   role: string
   company: string
+  /** Read from the scoring session by the backend; null for entries added by hand. */
   score: number | null
+  /** What the Improve page suggested for the session; null until improvement has run. */
+  improvement: { rewrites: number; questions: number } | null
   status: Status
   date: string
 }
 
-export type NewTrackerEntry = Pick<TrackerEntry, 'role' | 'company' | 'score'>
+/** With a sessionId the backend links the scoring session; without one it is a manual, unscored entry. */
+export type NewTrackerEntry = Pick<TrackerEntry, 'role' | 'company'> & { sessionId?: string }
 
 export interface ApiClient {
   documents: {
@@ -115,6 +126,8 @@ export interface ApiClient {
   }
   scoring: {
     analyze(input: ScoreInput): Promise<Analysis>
+    /** Reopens a saved scoring session as it was scored. */
+    load(sessionId: string): Promise<Analysis>
   }
   improvement: {
     suggest(analysis: Analysis): Promise<Change[]>

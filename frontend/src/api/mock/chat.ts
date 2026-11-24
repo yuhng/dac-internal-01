@@ -66,7 +66,7 @@ export function reply(message: string, a: Analysis | null): RichBlock[] {
     return [
       text(`Top actions for **${role}**:`),
       list(true, a.recommendations.slice(0, 3).map(r => r.text)),
-      text('Open **Improve CV** to apply grammar and wording fixes in one click.'),
+      text('Open **Improve CV** for rewrites tailored to this job.'),
     ]
   }
   if (/salary|pay|compensation|negotiat/.test(t)) {

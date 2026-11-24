@@ -64,9 +64,29 @@ list and explain why in warnings.
 If it is a JD with no explicitly requested technical skills, return an
 empty skills list and explain why in warnings.
 
+JOB DETAILS AND SECTIONS
+- job_title, company, location, employment_type: copy each literally from
+  the input, or null if not stated. Do not infer them.
+- sections: split the JD into its parts, each labelled with one of
+  job_summary, responsibilities, required_qualifications,
+  preferred_qualifications or other (company description, benefits, etc.).
+- Each section content must be copied exactly as one contiguous excerpt of
+  the input, preserving whitespace, punctuation and line breaks. Exclude
+  the heading line itself. Do not summarize, merge or reorder text.
+
 OUTPUT
 Return valid JSON only, with exactly this structure:
 {
+  "job_title": "<literal text or null>",
+  "company": "<literal text or null>",
+  "location": "<literal text or null>",
+  "employment_type": "<literal text or null>",
+  "sections": [
+    {
+      "section_name": "<job_summary|responsibilities|required_qualifications|preferred_qualifications|other>",
+      "content": "<exact contiguous input text>"
+    }
+  ],
   "skills": [
     {
       "name": "<literal skill name>",
@@ -74,12 +94,12 @@ Return valid JSON only, with exactly this structure:
       "source_quote": "<exact contiguous input text>"
     }
   ],
-  "warnings": ["<specific issue requiring review>"]
+  "parsing_warnings": ["<specific issue requiring review>"]
 }
 
-Use an empty warnings array when there are no issues.
+Use an empty parsing_warnings array when there are no issues.
 Represent line breaks and other special characters using valid JSON
-escaping; after JSON decoding, source_quote must exactly match the input.
+escaping; after JSON decoding, every source_quote and section content must exactly match the input.
 Do not include Markdown, commentary or additional fields.
 
 <job_description>

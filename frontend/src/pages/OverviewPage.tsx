@@ -12,7 +12,7 @@ import type { ScoreFocus } from './ScorePage'
 
 const FLOW = [
   { to: '/score', title: 'Score', text: 'Paste a job description and upload your CV as a PDF. Get a match score with a breakdown.' },
-  { to: '/improve', title: 'Improve', text: 'Review grammar fixes, stronger wording and keyword alignment. Accept what fits.' },
+  { to: '/improve', title: 'Improve', text: 'Review rewrites tailored to the job and questions about weaker matches. Accept what fits.' },
   { to: '/assistant', title: 'Ask', text: 'Ask the assistant about your gaps, cover letter openings or interview prep.' },
   { to: '/tracker', title: 'Track', text: 'Save scored applications and move them through your pipeline.' },
 ]

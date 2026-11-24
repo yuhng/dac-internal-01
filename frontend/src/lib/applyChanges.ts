@@ -1,15 +1,20 @@
-import type { Change, ChangeEdit } from '../api/types'
+import type { Change } from '../api/types'
 
-const ORDER: Record<ChangeEdit['kind'], number> = { replaceLine: 0, appendToLine: 1, appendLines: 2 }
+/** Where `find` occurs in `text`, treating any run of whitespace as equal; null if it doesn't. */
+export function findText(text: string, find: string): { start: number; end: number } | null {
+  const words = find.trim().split(/\s+/).filter(Boolean)
+  if (!words.length) return null
+  const match = new RegExp(words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+')).exec(text)
+  return match ? { start: match.index, end: match.index + match[0].length } : null
+}
 
-/** Applies edits to the CV. Whole-line replacements go first so appends land on the edited line. */
+/** Applies text replacements to the CV in order; one whose text isn't found is skipped. */
 export function applyChanges(cv: string, changes: Change[]): string {
-  const lines = cv.split('\n')
-  const ordered = [...changes].sort((a, b) => ORDER[a.edit.kind] - ORDER[b.edit.kind])
-  for (const { edit } of ordered) {
-    if (edit.kind === 'replaceLine') lines[edit.line] = edit.text
-    else if (edit.kind === 'appendToLine') lines[edit.line] = lines[edit.line].trimEnd() + edit.text
-    else lines.push(...edit.lines)
+  let result = cv
+  for (const { edit } of changes) {
+    if (edit.kind !== 'replaceText') continue
+    const at = findText(result, edit.find)
+    if (at) result = result.slice(0, at.start) + edit.text + result.slice(at.end)
   }
-  return lines.join('\n')
+  return result
 }

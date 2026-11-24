@@ -1,5 +1,7 @@
+import { checkSession } from './auth'
+import { findText } from '../lib/applyChanges'
 import { BAND_LABEL, bandForScore } from '../lib/bands'
-import { ApiError, type Analysis, type Recommendation, type RequirementResult, type ResumeDocument, type ScoreInput, type ScorePart } from './types'
+import { ApiError, type Analysis, type Change, type NewTrackerEntry, type Recommendation, type RequirementResult, type ResumeDocument, type ScoreInput, type ScorePart, type Status, type TrackerEntry } from './types'
 
 const UNREACHABLE = 'The document service could not be reached. Try again in a moment.'
 const SCORING_UNREACHABLE = 'The scoring service could not be reached. Try again in a moment.'
@@ -18,6 +20,7 @@ async function extract(file: File) {
   } catch {
     throw new ApiError(UNREACHABLE)
   }
+  await checkSession(response)
 
   // The dev proxy answers with an empty 502 when the backend is down, so the body may not be JSON.
   const result: (ResumeDocument & { detail?: unknown }) | null = await response.json().catch(() => null)
@@ -29,6 +32,7 @@ type Importance = 'required' | 'preferred' | 'unspecified'
 
 /** The parts of the scoring v2 response the UI reads (see backend scoring_v2/overall_score.py). */
 export interface ScoringV2Response {
+  session_id: string
   skill_scores: {
     skills: { jd_name: string; importance: Importance; matched: boolean; matches: { original_text: string }[] }[]
     coverage: Record<Importance, { matched: number; requested: number }>
@@ -94,6 +98,7 @@ export function toAnalysis(input: ScoreInput, result: ScoringV2Response): Analys
   return {
     ...input,
     id: crypto.randomUUID(),
+    sessionId: result.session_id,
     overall,
     band,
     bandLabel: BAND_LABEL[band],
@@ -128,6 +133,7 @@ async function analyze(input: ScoreInput) {
   } catch {
     throw new ApiError(SCORING_UNREACHABLE)
   }
+  await checkSession(response)
 
   const result: (ScoringV2Response & { detail?: unknown }) | null = await response.json().catch(() => null)
   if (response.ok && result) return toAnalysis(input, result)
@@ -144,4 +150,116 @@ async function analyze(input: ScoreInput) {
 }
 
 export const httpDocuments = { extract }
-export const httpScoring = { analyze }
+/** A saved session: the /analyze response plus the inputs it scored (backend scoring.py load_session). */
+type SavedSession = ScoringV2Response & { title: string; company: string; jd: string; document: ResumeDocument }
+
+async function load(sessionId: string) {
+  let response: Response
+  try {
+    response = await fetch(`/api/scoring/sessions/${encodeURIComponent(sessionId)}`)
+  } catch {
+    throw new ApiError(SCORING_UNREACHABLE)
+  }
+  await checkSession(response)
+
+  const result: (SavedSession & { detail?: unknown }) | null = await response.json().catch(() => null)
+  if (response.ok && result) {
+    const { title, company, jd, document } = result
+    return toAnalysis({ title, company, jd, cv: document.text, document }, result)
+  }
+  throw new ApiError(typeof result?.detail === 'string' ? result.detail : SCORING_UNREACHABLE)
+}
+
+export const httpScoring = { analyze, load }
+
+const IMPROVEMENT_UNREACHABLE = 'The improvement service could not be reached. Try again in a moment.'
+
+/** One JD requirement's result from POST /api/improvement/{session_id} (backend improvement/src/cv_improvement.py). */
+export interface ImprovementResult {
+  requirement_id: string
+  requirement: string
+  fit_label: 'good_fit' | 'potential_fit' | 'no_fit' | null
+  status: 'generated' | 'clarification_needed' | 'missing_evidence' | 'review_needed'
+  recommendations: {
+    original_text: string | null
+    improved_text: string | null
+    explanation: string
+    clarification_question: string | null
+  }[]
+}
+
+const FIT_LABEL: Record<NonNullable<ImprovementResult['fit_label']>, string> = {
+  good_fit: 'Good fit', potential_fit: 'Potential fit', no_fit: 'No fit',
+}
+
+const shorten = (text: string, max = 70) => text.length > max ? `${text.slice(0, max).trimEnd()}…` : text
+
+/** Rewrites become text replacements the user opts into; clarification questions become non-editable rows. */
+export function toChanges(cv: string, results: ImprovementResult[]): Change[] {
+  return results.flatMap(result => result.recommendations.flatMap((rec, i): Change[] => {
+    const id = `${result.requirement_id}:${i}`
+    const labels = [FIT_LABEL[result.fit_label ?? 'no_fit'], shorten(result.requirement)]
+    if (rec.original_text && rec.improved_text) {
+      return [{
+        id, type: 'Alignment', labels, before: rec.original_text, after: rec.improved_text, reason: rec.explanation,
+        note: findText(cv, rec.original_text) ? undefined : "This text wasn't found in your CV as written, so the preview can't apply it. Copy it in manually.",
+        acceptedByDefault: false,
+        edit: { kind: 'replaceText', find: rec.original_text, text: rec.improved_text },
+      }]
+    }
+    if (rec.clarification_question) {
+      return [{
+        id, type: 'Question', labels, before: result.requirement, after: rec.clarification_question, reason: rec.explanation,
+        acceptedByDefault: false, edit: { kind: 'none' },
+      }]
+    }
+    return []
+  }))
+}
+
+async function suggest(analysis: Analysis) {
+  if (!analysis.sessionId) throw new ApiError('Score your CV again to get tailored improvements.')
+
+  let response: Response
+  try {
+    response = await fetch(`/api/improvement/${encodeURIComponent(analysis.sessionId)}`, { method: 'POST' })
+  } catch {
+    throw new ApiError(IMPROVEMENT_UNREACHABLE)
+  }
+  await checkSession(response)
+
+  const result: ImprovementResult[] | { detail?: unknown } | null = await response.json().catch(() => null)
+  if (response.ok && Array.isArray(result)) return toChanges(analysis.cv, result)
+  const detail = result && !Array.isArray(result) ? result.detail : undefined
+  throw new ApiError(typeof detail === 'string' ? detail : IMPROVEMENT_UNREACHABLE)
+}
+
+export const httpImprovement = { suggest }
+
+const TRACKER_UNREACHABLE = 'The tracker could not be reached. Try again in a moment.'
+
+/** JSON call to /api/tracker; resolves to the body, or null for 204. */
+async function trackerRequest(path: string, method: string, body?: unknown) {
+  let response: Response
+  try {
+    response = await fetch(`/api/tracker${path}`, body === undefined ? { method } : {
+      method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError(TRACKER_UNREACHABLE)
+  }
+  await checkSession(response)
+  if (response.status === 204) return null
+  const result: unknown = await response.json().catch(() => null)
+  if (response.ok && result !== null) return result
+  const detail = (result as { detail?: unknown } | null)?.detail
+  throw new ApiError(typeof detail === 'string' ? detail : TRACKER_UNREACHABLE)
+}
+
+export const httpTracker = {
+  list: async () => await trackerRequest('', 'GET') as TrackerEntry[],
+  add: async ({ role, company, sessionId }: NewTrackerEntry) =>
+    await trackerRequest('', 'POST', { role, company, session_id: sessionId }) as TrackerEntry,
+  updateStatus: async (id: string, status: Status) => { await trackerRequest(`/${encodeURIComponent(id)}`, 'PATCH', { status }) },
+  remove: async (id: string) => { await trackerRequest(`/${encodeURIComponent(id)}`, 'DELETE') },
+}

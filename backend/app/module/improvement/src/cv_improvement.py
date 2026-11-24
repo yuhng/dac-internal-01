@@ -214,6 +214,7 @@ class CVImprovementPipeline:
 
         return valid
 
+    @staticmethod
     def _find_problem(recommendation: CVRecommendation, cv_lookup: dict, fit_label: str, allowed_ids: set,
                       evidence_numbers: set) -> Optional[str]:
         source_id = recommendation.source_chunk_id

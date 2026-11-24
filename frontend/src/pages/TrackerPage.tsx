@@ -1,50 +1,18 @@
-import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { STATUSES, type Status, type TrackerEntry } from '../api/types'
-import { Badge, EmptyState, ErrorAlert, Field, PageHead } from '../components/ui'
-import { useAddTrackerEntry, useRemoveTrackerEntry, useTrackerEntries, useUpdateTrackerStatus } from '../hooks/useTracker'
+import { Badge, EmptyState, ErrorAlert, PageHead } from '../components/ui'
+import { useRemoveTrackerEntry, useTrackerEntries, useUpdateTrackerStatus } from '../hooks/useTracker'
 import { BAND_BADGE, bandForScore } from '../lib/bands'
 import { useToast } from '../state/useToast'
 
-function AddForm() {
-  const toast = useToast()
-  const addEntry = useAddTrackerEntry()
-  const [role, setRole] = useState('')
-  const [company, setCompany] = useState('')
-  const [error, setError] = useState('')
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    const trimmedRole = role.trim()
-    const trimmedCompany = company.trim()
-    if (!trimmedRole || !trimmedCompany) {
-      setError('Enter both a role and a company.')
-      return
-    }
-    setError('')
-    addEntry.mutate({ role: trimmedRole, company: trimmedCompany, score: null }, {
-      onSuccess: () => {
-        setRole('')
-        setCompany('')
-        toast('Application added')
-      },
-    })
-  }
-
-  return (
-    <div className="card mb-5">
-      <form className="grid items-end gap-2.5 sm:grid-cols-[1fr_1fr_auto]" onSubmit={submit} noValidate>
-        <Field label="Role">
-          <input className="input" type="text" placeholder="e.g. Product Analyst" value={role} onChange={e => setRole(e.target.value)} />
-        </Field>
-        <Field label="Company">
-          <input className="input" type="text" placeholder="e.g. Acme Corp" value={company} onChange={e => setCompany(e.target.value)} />
-        </Field>
-        <button type="submit" className="btn">Add manually</button>
-      </form>
-      {error && <div className="mt-2.5"><ErrorAlert>{error}</ErrorAlert></div>}
-    </div>
-  )
+function ImprovementCell({ entry }: { entry: TrackerEntry }) {
+  if (entry.score === null) return <span className="text-muted">—</span>
+  if (!entry.improvement) return <span className="text-muted">Not run</span>
+  const { rewrites, questions } = entry.improvement
+  if (!rewrites && !questions) return <span className="text-muted">No suggestions</span>
+  return <>{[rewrites && plural(rewrites, 'rewrite'), questions && plural(questions, 'question')].filter(Boolean).join(' · ')}</>
 }
 
 function EntryRow({ entry }: { entry: TrackerEntry }) {
@@ -64,13 +32,17 @@ function EntryRow({ entry }: { entry: TrackerEntry }) {
           ? <span className="text-muted">Not scored</span>
           : <Badge className={BAND_BADGE[bandForScore(entry.score)]}>{entry.score}</Badge>}
       </td>
+      <td className="table-cell"><ImprovementCell entry={entry} /></td>
       <td className="table-cell">
         <select aria-label={`Status of ${entry.role}`} className="input !w-auto !px-2 !py-[5px]" value={entry.status} onChange={e => changeStatus(e.target.value as Status)}>
           {STATUSES.map(status => <option key={status}>{status}</option>)}
         </select>
       </td>
       <td className="table-cell text-muted">{entry.date}</td>
-      <td className="table-cell">
+      <td className="table-cell whitespace-nowrap">
+        {entry.sessionId && (
+          <Link className="btn btn-sm" aria-label={`Open ${entry.role}`} to={`/tracker/${encodeURIComponent(entry.sessionId)}/score`}>Open</Link>
+        )}
         <button
           type="button"
           className="btn btn-sm border-transparent! bg-transparent!"
@@ -98,12 +70,11 @@ export function TrackerPage() {
           </div>
         ))}
       </div>
-      <AddForm />
       <div className="card">
         {error && <ErrorAlert>{error.message}</ErrorAlert>}
         {!error && !entries.length && (
           <EmptyState icon="▤" title="No applications yet">
-            <p className="text-[13px]">Score an application and click <b>Save to tracker</b>, or add one manually above.</p>
+            <p className="text-[13px]">Score an application and click <b>Save to tracker</b>.</p>
             <Link className="btn mt-4" to="/score">Score an application</Link>
           </EmptyState>
         )}
@@ -114,7 +85,8 @@ export function TrackerPage() {
                 <tr>
                   <th className="table-head">Role</th>
                   <th className="table-head">Company</th>
-                  <th className="table-head">Match</th>
+                  <th className="table-head">Match Score</th>
+                  <th className="table-head">Improvement</th>
                   <th className="table-head">Status</th>
                   <th className="table-head">Added</th>
                   <th className="table-head" aria-label="Actions" />

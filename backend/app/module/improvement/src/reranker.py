@@ -11,7 +11,7 @@ class RerankingPipeline:
         self.batch_size = batch_size
         print(f"[INFO] Loaded reranker : {model_name}")
 
-    def rerank(self, jd_text: str, retrieved_chunks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    def rerank(self, jd_text: str, retrieved_chunks: List[Dict[str, Any]], top_n: int | None = None) -> List[Dict[str, Any]]:
         if not retrieved_chunks:
             return []
 
@@ -25,7 +25,7 @@ class RerankingPipeline:
             ({**chunk, "cross_encoder_score": float(score)} for chunk, score in zip(retrieved_chunks, scores)),
             key=lambda x: x["cross_encoder_score"],
             reverse=True,
-        )[:self.top_n]
+        )[:top_n or self.top_n]
 
         for rank, result in enumerate(results, start=1):
             result["rank"] = rank

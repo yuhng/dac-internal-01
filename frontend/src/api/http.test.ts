@@ -1,5 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { httpDocuments, httpScoring, type ScoringV2Response } from './http'
+import { applyChanges } from '../lib/applyChanges'
+import { sampleAnalysis } from './mock/fixtures'
+import { httpDocuments, httpImprovement, httpScoring, httpTracker, toChanges, type ImprovementResult, type ScoringV2Response } from './http'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -12,6 +14,7 @@ const document = {
 const input = { title: 'Analyst', company: 'Acme', jd: 'SQL and Python', cv: document.text, document }
 
 const v2 = (overall: Partial<ScoringV2Response['overall']> = {}): ScoringV2Response => ({
+  session_id: 'SESSION_1',
   skill_scores: {
     skills: [
       { jd_name: 'Python', importance: 'required', matched: true, matches: [{ original_text: 'Skills: Python' }] },
@@ -109,4 +112,87 @@ it('preserves the explanation for an unscorable job', async () => {
 it('handles an empty proxy error response', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 502 })))
   await expect(httpScoring.analyze(input)).rejects.toThrow('The scoring service could not be reached')
+})
+
+it('signals an expired session and asks the user to log in again on 401', async () => {
+  const { sessionEvents, SESSION_EXPIRED } = await import('./auth')
+  const expired = vi.fn()
+  sessionEvents.addEventListener(SESSION_EXPIRED, expired)
+  respond({ detail: 'Your session has ended. Log in again.' }, 401)
+  await expect(httpScoring.analyze(input)).rejects.toThrow('Log in again')
+  expect(expired).toHaveBeenCalledOnce()
+  sessionEvents.removeEventListener(SESSION_EXPIRED, expired)
+})
+
+const cv = 'EXPERIENCE\n- Built  Python ETL\n  pipelines for sales data'
+const improvement: ImprovementResult[] = [
+  { requirement_id: 'CHUNK_0001', requirement: 'Develop ETL pipelines', fit_label: 'good_fit', status: 'generated',
+    recommendations: [{ original_text: 'Built Python ETL pipelines for sales data', improved_text: 'Designed Python ETL pipelines for sales data',
+      explanation: 'Stresses design.', clarification_question: null }] },
+  { requirement_id: 'CHUNK_0002', requirement: 'AWS experience', fit_label: 'potential_fit', status: 'clarification_needed',
+    recommendations: [{ original_text: null, improved_text: null, explanation: 'No AWS evidence.', clarification_question: 'Have you used AWS?' }] },
+]
+
+it('keeps the scoring session so improvement can load it', async () => {
+  respond(v2())
+  await expect(httpScoring.analyze(input)).resolves.toMatchObject({ sessionId: 'SESSION_1' })
+})
+
+it('turns rewrites into opt-in text edits and questions into non-edits', () => {
+  const [rewrite, question] = toChanges(cv, improvement)
+  expect(rewrite).toMatchObject({ type: 'Alignment', labels: ['Good fit', 'Develop ETL pipelines'], acceptedByDefault: false, note: undefined })
+  expect(question).toMatchObject({ type: 'Question', after: 'Have you used AWS?', edit: { kind: 'none' } })
+  // CV spacing and line breaks differ from the OCR text, but the edit still lands.
+  expect(applyChanges(cv, [rewrite, question])).toBe('EXPERIENCE\n- Designed Python ETL pipelines for sales data')
+})
+
+it('warns when a rewrite cannot be found in the CV', () => {
+  const [rewrite] = toChanges('EXPERIENCE\n- Something else', improvement)
+  expect(rewrite.note).toMatch("wasn't found")
+  expect(applyChanges('EXPERIENCE\n- Something else', [rewrite])).toBe('EXPERIENCE\n- Something else')
+})
+
+it('posts to the scoring session and shows backend errors', async () => {
+  const analysis = { ...sampleAnalysis(cv), sessionId: 'SESSION_1' }
+  const fetch = respond(improvement)
+  await expect(httpImprovement.suggest(analysis)).resolves.toHaveLength(2)
+  expect(fetch).toHaveBeenCalledWith('/api/improvement/SESSION_1', { method: 'POST' })
+
+  respond({ detail: 'That score was not found. Score your CV again.' }, 404)
+  await expect(httpImprovement.suggest(analysis)).rejects.toThrow('Score your CV again')
+  await expect(httpImprovement.suggest({ ...analysis, sessionId: undefined })).rejects.toThrow('Score your CV again')
+})
+
+it('saves a scored application by its session and lists entries from the backend', async () => {
+  const entry = { id: 'TRACK_1', sessionId: 'SESSION_1', role: 'Analyst', company: 'Acme', score: 72, improvement: { rewrites: 2, questions: 1 }, status: 'Saved', date: '2026-11-21' }
+  const fetch = respond(entry, 201)
+  await expect(httpTracker.add({ role: 'Analyst', company: 'Acme', sessionId: 'SESSION_1' })).resolves.toEqual(entry)
+  expect(fetch).toHaveBeenCalledWith('/api/tracker', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'Analyst', company: 'Acme', session_id: 'SESSION_1' }),
+  })
+
+  respond([entry])
+  await expect(httpTracker.list()).resolves.toEqual([entry])
+})
+
+it('updates and removes entries, and shows tracker errors', async () => {
+  const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }))
+  vi.stubGlobal('fetch', fetch)
+  await httpTracker.updateStatus('TRACK_1', 'Offer')
+  await httpTracker.remove('TRACK_1')
+  expect(fetch.mock.calls.map(([url, init]) => [url, init.method])).toEqual([['/api/tracker/TRACK_1', 'PATCH'], ['/api/tracker/TRACK_1', 'DELETE']])
+
+  respond({ detail: 'That application was not found.' }, 404)
+  await expect(httpTracker.remove('TRACK_x')).rejects.toThrow('not found')
+})
+
+it('reopens a saved session with the inputs it was scored with', async () => {
+  const fetch = respond({ ...v2(), title: 'Analyst', company: 'Acme', jd: 'SQL and Python', document })
+  const analysis = await httpScoring.load('SESSION_1')
+  expect(fetch).toHaveBeenCalledWith('/api/scoring/sessions/SESSION_1')
+  expect(analysis).toMatchObject({ sessionId: 'SESSION_1', title: 'Analyst', company: 'Acme', jd: 'SQL and Python', cv: document.text, document, overall: 59 })
+
+  respond({ detail: 'That score was not found.' }, 404)
+  await expect(httpScoring.load('SESSION_x')).rejects.toThrow('not found')
 })

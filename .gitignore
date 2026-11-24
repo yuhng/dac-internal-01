@@ -12,3 +12,6 @@ __pycache__/
 node_modules/
 dist
 
+
+# Improvement RAG: per-user CV embeddings
+backend/app/module/improvement/chroma_db/

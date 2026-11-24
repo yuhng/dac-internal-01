@@ -1,6 +1,6 @@
 ocr_v2:            # Resume PDF -> structured ResumeDocument (extractor.py)
   provider: anthropic
-  model: claude-sonnet-5-5
+  model: claude-haiku-5-5
   effort: low      
 # try haiku
 

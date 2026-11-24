@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { Analysis, RequirementResult, Tier } from '../api/types'
-import { useAddTrackerEntry } from '../hooks/useTracker'
+import { useSaveToTracker } from '../hooks/useTracker'
 import { BAND_BADGE } from '../lib/bands'
 import { useApplication } from '../state/useApplication'
-import { useToast } from '../state/useToast'
 import { InlineText } from './RichText'
 import { Badge, EmptyState, SimulatedBadge } from './ui'
 
@@ -108,16 +107,22 @@ function RequirementRow({ requirement }: { requirement: RequirementResult }) {
   )
 }
 
-function Result({ analysis }: { analysis: Analysis }) {
-  const { prevScore, stale } = useApplication()
-  const toast = useToast()
-  const addEntry = useAddTrackerEntry()
-  const delta = prevScore !== null ? analysis.overall - prevScore : null
-
-  const saveToTracker = () => addEntry.mutate(
-    { role: analysis.title || 'Untitled role', company: analysis.company || '—', score: analysis.overall },
-    { onSuccess: () => toast('Saved to tracker') },
+function CurrentActions({ analysis }: { analysis: Analysis }) {
+  const tracker = useSaveToTracker(analysis)
+  return (
+    <>
+      <button type="button" className="btn" onClick={tracker.save} disabled={tracker.saving}>Save to tracker</button>
+      <Link className="btn" to="/assistant">Ask assistant</Link>
+      <Link className="btn btn-primary" to="/improve">Improve my CV →</Link>
+    </>
   )
+}
+
+/** The score view. `actions` are the buttons under it, which differ for the current analysis and a saved session. */
+export function Result({ analysis, prevScore = null, stale = false, actions }: {
+  analysis: Analysis; prevScore?: number | null; stale?: boolean; actions: ReactNode
+}) {
+  const delta = prevScore !== null ? analysis.overall - prevScore : null
 
   return (
     <>
@@ -175,11 +180,7 @@ function Result({ analysis }: { analysis: Analysis }) {
         </>
       )}
 
-      <div className="mt-[18px] flex flex-wrap justify-end gap-2">
-        <button type="button" className="btn" onClick={saveToTracker}>Save to tracker</button>
-        <Link className="btn" to="/assistant">Ask assistant</Link>
-        <Link className="btn btn-primary" to="/improve">Improve my CV →</Link>
-      </div>
+      <div className="mt-[18px] flex flex-wrap justify-end gap-2">{actions}</div>
 
       <details className="mt-[18px] text-[13px] text-muted">
         <summary className="cursor-pointer font-medium text-ink">How is this score calculated?</summary>
@@ -192,7 +193,7 @@ function Result({ analysis }: { analysis: Analysis }) {
 }
 
 export function ResultPanel({ onLoadSample }: { onLoadSample(): void }) {
-  const { analysis, isAnalyzing, analysisError, retryAnalysis } = useApplication()
+  const { analysis, isAnalyzing, analysisError, retryAnalysis, prevScore, stale } = useApplication()
 
   let content
   if (isAnalyzing) {
@@ -205,7 +206,7 @@ export function ResultPanel({ onLoadSample }: { onLoadSample(): void }) {
       </EmptyState>
     )
   } else if (analysis) {
-    content = <Result analysis={analysis} />
+    content = <Result analysis={analysis} prevScore={prevScore} stale={stale} actions={<CurrentActions analysis={analysis} />} />
   } else {
     content = (
       <EmptyState icon="◎" title="No analysis yet">

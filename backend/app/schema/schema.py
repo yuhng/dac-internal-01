@@ -89,6 +89,25 @@ class SkillRequirement(StrictModel):
     importance: Literal["required", "preferred", "unspecified"]
     source_quote: str | None = Field(default=None, min_length=1)
 
+JDSectionName = Literal[
+    "job_summary", "responsibilities", "required_qualifications", "preferred_qualifications", "other"
+]
+
+class JDSection(StrictModel):
+    """JD extraction produces one verbatim JD section; the improvement RAG pipeline embeds its content."""
+
+    section_id: str = Field(min_length=1)
+    section_name: JDSectionName
+    content: str = Field(min_length=1)
+
+class JDMetadata(StrictModel):
+    """JD extraction output; flattened into improvement chunk metadata."""
+
+    job_title: str | None = None
+    company: str | None = None
+    location: str | None = None
+    employment_type: str | None = None
+
 class JobDescription(StrictModel):
     """JD extraction output and scoring v2 input: validates skills against the JD text."""
 
@@ -97,11 +116,20 @@ class JobDescription(StrictModel):
     source_text: str | None = Field(default=None, min_length=1)
     review_status: Literal["pending", "approved", "needs_review"] = "pending"
     parsing_warnings: list[str] = Field(default_factory=list)
+    metadata: JDMetadata = Field(default_factory=JDMetadata)
+    sections: list[JDSection] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def unique_requirements(self):
         # Imported here: prepare_evidence imports this module, so a top-level import would be circular.
         from backend.app.module.scoring_v2.prepare_evidence import canonical_skill
+
+        if self.source_text is not None:
+            for section in self.sections:
+                if section.content not in self.source_text:
+                    raise ValueError(f"Section {section.section_id!r}: content must be an exact excerpt of source_text")
+        if len({section.section_id for section in self.sections}) != len(self.sections):
+            raise ValueError("JD section IDs must be unique")
 
         ids, skills = set(), set()
         for requirement in self.skills:
@@ -118,3 +146,13 @@ class JobDescription(StrictModel):
             ids.add(requirement.requirement_id)
             skills.add(skill)
         return self
+
+
+def to_improvement_doc(jd: JobDescription):
+    """Improvement RAG input: the shape improvement/src/data_loader.to_documents reads."""
+    return {
+        "document_id": jd.job_id,
+        "document_type": "job_description",
+        "metadata": jd.metadata.model_dump(exclude_none=True),
+        "sections": [section.model_dump() for section in jd.sections],
+    }

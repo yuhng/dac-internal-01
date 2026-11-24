@@ -18,7 +18,7 @@ POST /scoring/analyze                       backend/app/api/scoring.py
   │  { jd: str, document: ResumeDocument }
   │
   ├─ extract_jd(jd_text, job_id)            extract_jd.py        (OpenAI)
-  │     → JobDescription { skills[name, importance, source_quote], review_status }
+  │     → JobDescription { skills[name, importance, source_quote], metadata, sections[], review_status }
   │
   └─ score_application(document, jd)        overall_score.py
         │

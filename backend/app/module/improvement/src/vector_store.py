@@ -1,8 +1,10 @@
+from pathlib import Path
 from typing import List
 import chromadb
 from langchain_core.documents import Document
 
-CHROMA_PATH = "/Users/yuhngtan/sandbox/improvement/chroma_db"
+# Holds user CV embeddings: keep it out of git (see .gitignore).
+CHROMA_PATH = str(Path(__file__).resolve().parents[1] / "chroma_db")
 
 
 class ChromaDBPipeline:

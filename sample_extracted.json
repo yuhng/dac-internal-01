@@ -1,0 +1,146 @@
+{
+  "cv": {
+    "schema_version": "2",
+    "document_id": "CV_001",
+    "document_version": 1,
+    "document_type": "resume",
+    "text": "Jane Tan\njane.tan@example.com | Singapore\n\nSUMMARY\nData engineer with 4 years building batch and streaming pipelines.\n\nWORK EXPERIENCE\nData Engineer, Acme Analytics (Jan 2022 - Present)\n- Built PySpark pipelines on Azure Databricks processing 2TB/day into Delta Lake\n- Orchestrated 40+ DAGs in Apache Airflow with SLA alerting\n- Modelled warehouse tables in dbt on PostgreSQL\n\nJunior Data Analyst, Beta Retail (Jun 2020 - Dec 2021)\n- Wrote SQL reports and Tableau dashboards for 12 store managers\n\nPROJECTS\nResume Scorer (2024)\n- Built a FastAPI service with RAG over job descriptions using LangChain\n\nTECHNICAL SKILLS\nLanguages: Python, SQL\nTools: Docker, GitHub Actions, Terraform\nCertifications: Azure Data Engineer Associate\n\nEDUCATION\nBSc Computer Science, National University of Singapore (2016 - 2020)",
+    "metadata": {
+      "collection_method": "pdf_text_layer",
+      "review_status": "pending"
+    },
+    "sections": [
+      {
+        "section_id": "CV_001:contact",
+        "section_name": "contact",
+        "content": "Jane Tan\njane.tan@example.com | Singapore"
+      },
+      {
+        "section_id": "CV_001:summary",
+        "section_name": "summary",
+        "content": "Data engineer with 4 years building batch and streaming pipelines."
+      },
+      {
+        "section_id": "CV_001:work_experience",
+        "section_name": "work_experience",
+        "entries": [
+          {
+            "entry_id": "CV_001:work_experience:001",
+            "project_name": null,
+            "job_title": "Data Engineer",
+            "company": "Acme Analytics",
+            "start_date": "Jan 2022",
+            "end_date": "Present",
+            "content": "- Built PySpark pipelines on Azure Databricks processing 2TB/day into Delta Lake\n- Orchestrated 40+ DAGs in Apache Airflow with SLA alerting\n- Modelled warehouse tables in dbt on PostgreSQL"
+          },
+          {
+            "entry_id": "CV_001:work_experience:002",
+            "project_name": null,
+            "job_title": "Junior Data Analyst",
+            "company": "Beta Retail",
+            "start_date": "Jun 2020",
+            "end_date": "Dec 2021",
+            "content": "- Wrote SQL reports and Tableau dashboards for 12 store managers"
+          }
+        ]
+      },
+      {
+        "section_id": "CV_001:project_experience",
+        "section_name": "project_experience",
+        "entries": [
+          {
+            "entry_id": "CV_001:project_experience:001",
+            "project_name": "Resume Scorer",
+            "job_title": null,
+            "company": null,
+            "start_date": "2024",
+            "end_date": "2024",
+            "content": "- Built a FastAPI service with RAG over job descriptions using LangChain"
+          }
+        ]
+      },
+      {
+        "section_id": "CV_001:technical_skills",
+        "section_name": "technical_skills",
+        "content": "Languages: Python, SQL\nTools: Docker, GitHub Actions, Terraform\nCertifications: Azure Data Engineer Associate"
+      },
+      {
+        "section_id": "CV_001:education",
+        "section_name": "education",
+        "content": "BSc Computer Science, National University of Singapore (2016 - 2020)"
+      }
+    ],
+    "parsing_warnings": []
+  },
+  "jd": {
+    "job_id": "JD_001",
+    "source_text": "Senior Data Engineer\n\nRequirements:\n- 3+ years of experience with Python and SQL\n- Hands-on experience with PySpark or Databricks\n- Experience orchestrating pipelines with Airflow\n\nNice to have:\n- Familiarity with dbt and Terraform\n- Exposure to MLflow",
+    "review_status": "pending",
+    "parsing_warnings": [],
+    "skills": [
+      {
+        "requirement_id": "JD_001:skill:001",
+        "name": "Python",
+        "importance": "required",
+        "source_quote": "3+ years of experience with Python and SQL"
+      },
+      {
+        "requirement_id": "JD_001:skill:002",
+        "name": "SQL",
+        "importance": "required",
+        "source_quote": "3+ years of experience with Python and SQL"
+      },
+      {
+        "requirement_id": "JD_001:skill:003",
+        "name": "PySpark",
+        "importance": "required",
+        "source_quote": "Hands-on experience with PySpark or Databricks"
+      },
+      {
+        "requirement_id": "JD_001:skill:004",
+        "name": "Databricks",
+        "importance": "required",
+        "source_quote": "Hands-on experience with PySpark or Databricks"
+      },
+      {
+        "requirement_id": "JD_001:skill:005",
+        "name": "Airflow",
+        "importance": "required",
+        "source_quote": "Experience orchestrating pipelines with Airflow"
+      },
+      {
+        "requirement_id": "JD_001:skill:006",
+        "name": "dbt",
+        "importance": "preferred",
+        "source_quote": "Familiarity with dbt and Terraform"
+      },
+      {
+        "requirement_id": "JD_001:skill:007",
+        "name": "Terraform",
+        "importance": "preferred",
+        "source_quote": "Familiarity with dbt and Terraform"
+      },
+      {
+        "requirement_id": "JD_001:skill:008",
+        "name": "MLflow",
+        "importance": "preferred",
+        "source_quote": "Exposure to MLflow"
+      }
+    ],
+    "metadata": {
+      "job_title": "Senior Data Engineer"
+    },
+    "sections": [
+      {
+        "section_id": "JD_001:section:001",
+        "section_name": "required_qualifications",
+        "content": "- 3+ years of experience with Python and SQL\n- Hands-on experience with PySpark or Databricks\n- Experience orchestrating pipelines with Airflow"
+      },
+      {
+        "section_id": "JD_001:section:002",
+        "section_name": "preferred_qualifications",
+        "content": "- Familiarity with dbt and Terraform\n- Exposure to MLflow"
+      }
+    ]
+  }
+}

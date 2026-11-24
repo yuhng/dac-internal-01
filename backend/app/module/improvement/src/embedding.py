@@ -2,7 +2,6 @@ from typing import List, Any
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from sentence_transformers import SentenceTransformer
 from backend.app.core.llm.models import model_for
-from improvement.src.data_loader import load_documents, data_path
 
 # Embed using Bi-encoder
 class EmbeddingPipeline:
@@ -75,10 +74,3 @@ class EmbeddingPipeline:
         print(f"[INFO] CV Embeddings shape: {cv_embeddings.shape}")
         print(f"[INFO] JD Embeddings shape: {jd_embeddings.shape}")
         return cv_embeddings, jd_embeddings
-
-if __name__ == "__main__":
-    
-    docs = load_documents(data_path)
-    emb_pipe = EmbeddingPipeline()
-    cv_chunks, jd_chunks = emb_pipe.chunk_documents(docs)
-    cv_embeddings, jd_embeddings = emb_pipe.embed_chunks(cv_chunks, jd_chunks)
